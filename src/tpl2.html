@@ -401,6 +401,28 @@ function emEml(b,html){const p=EMK.per[b]||{},e=emBuild(b,EMK.lang),bd='nt'+Date
  if(EMK.att){const fn='So_lieu_ton_kho_'+b.replace(/\s+/g,'_')+'_'+cfg.cut+'.xlsx';L.push('--'+bd,'Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet; name="'+fn+'"','Content-Transfer-Encoding: base64','Content-Disposition: attachment; filename="'+fn+'"','',wrap(b64(emXlsx(b))))}
  L.push('--'+bd+'--','');return new Blob([L.join('\r\n')],{type:'message/rfc822'})}
 function emPrev(){const e=emBuild(EMK.b,EMK.lang);$('#emsj').textContent=e.subj;$('#emb').innerHTML=e.html}
+let WAK=ls('nt-wa',{b:'ALL',nums:'',pre:'Kính gửi anh/chị,',sig:'Phòng Quản lý tài sản – Natcom'});const waSave=()=>sv('nt-wa',WAK);
+function waText(b){const rt=+cfg.rate||1,fm=v=>Math.round(v).toLocaleString('en-US'),pc=(a,t)=>t?(a/t*100).toFixed(1)+'%':'–',all=b==='ALL',rs=all?R.rows:R.rows.filter(r=>r.br===b),s=ST(rs),AT=ST(R.rows),Y=YY(),d=new Date(cfg.cut+'T12:00:00'),dd=String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear(),
+ sm=(a,f)=>a.filter(f).reduce((x,r)=>x+r.L/rt,0),hm=rs.filter(r=>r.V===MI),o6=sm(hm,r=>/^(6-12|1-3|Trên)/.test(r.ae)),
+ fs=[null,()=>true,r=>r.V!=='UCTT/NOC'&&r.AB!==Y,r=>(r.V===MI||r.V==='UCTT/NOC')&&r.AB===Y&&/^(6-12|1-3|Trên)/.test(r.ae)],kp=R.kpi.slice(1),L=[];
+ L.push('*BÁO CÁO TỒN KHO – '+(all?'TOÀN CÔNG TY':b)+'*','Số liệu chốt '+dd,'');
+ if(WAK.pre)L.splice(0,0,WAK.pre,'');
+ L.push('• Tổng tồn: *'+fm(s.v)+' USD*'+(all?'':' ('+pc(s.v,AT.v)+' toàn công ty)'),'• Hàng mới: '+fm(s.mi)+' USD ('+pc(s.mi,s.v)+' tồn)','• Hàng mới tồn > 6 tháng: *'+fm(o6)+' USD* ('+pc(o6,s.mi)+' hàng mới)','• Thu hồi + chờ KCS: '+fm(s.th)+' USD','• Thanh lý: '+fm(s.tl)+' USD','');
+ if(R.inv){L.push(all?'*KPI toàn công ty*':'*Đóng góp KPI của '+b+'* (điểm %)');kp.forEach((x,i)=>{const iv=i===2?R.invY:R.inv,u=all?x[1]:(iv?sm(rs,fs[i+1])/iv*100:0),ok=u<=x[3];L.push((all?(ok?'✅ ':'❌ '):'• ')+'KPI0'+(i+1)+': '+u.toFixed(2)+'%'+(all?' (mục tiêu ≤ '+x[3]+'%)':''))});L.push('')}
+ if(WAK.sig)L.push(WAK.sig);return L.join('\n')}
+function waDraw(){const el=$('#p-em');if(!el)return;const old=$('#wacard');if(old)old.remove();el.insertAdjacentHTML('beforeend',`<div class="card" id="wacard"><h3><i class="dt"></i>Gửi báo cáo ngắn qua WhatsApp</h3>
+ <div class="bcb bcbr"><button data-wb="ALL" class="${WAK.b==='ALL'?'on':''}">Toàn công ty</button>${BCX.map(b=>`<button data-wb="${esc(b)}" class="${WAK.b===b?'on':''}">${esc(b)}</button>`).join('')}</div>
+ <div class="emg"><label class="bcf" style="grid-column:1/-1">Số WhatsApp nhận (mỗi dòng một số, có mã nước, ví dụ 50937123456)<textarea id="wan" rows="3" placeholder="50937123456">${esc(WAK.nums)}</textarea></label></div>
+ <div class="emg2"><label class="bcf">Lời chào<input id="wapr" value="${esc(WAK.pre)}"></label><label class="bcf">Chữ ký<input id="wasg" value="${esc(WAK.sig)}"></label></div>
+ <label class="bcf">Nội dung (sửa trực tiếp được)<textarea id="wat" rows="12" style="font-family:inherit"></textarea></label>
+ <div class="bcb"><button class="p" id="wasd">Gửi WhatsApp</button><button id="wacp">Sao chép nội dung</button><button id="waweb">Mở WhatsApp Web (để dán vào nhóm)</button><span class="m" id="wams"></span></div>
+ <small class="m">Bấm Gửi: WhatsApp mở sẵn tin nhắn gửi đúng số đã lưu, anh chỉ cần bấm nút gửi trong WhatsApp. Trang web không tự bấm gửi thay anh được (WhatsApp không cho phép).</small></div>`);
+ const T=$('#wat'),ms=t=>{$('#wams').textContent=t},nums=()=>WAK.nums.split(/[\n,;]+/).map(x=>x.replace(/\D/g,'')).filter(x=>x.length>=8);T.value=waText(WAK.b);
+ el.querySelectorAll('[data-wb]').forEach(b=>b.onclick=()=>{WAK.b=b.dataset.wb;waSave();waDraw()});
+ $('#wan').oninput=e=>{WAK.nums=e.target.value;waSave()};const rb=()=>{T.value=waText(WAK.b)};$('#wapr').oninput=e=>{WAK.pre=e.target.value;waSave();rb()};$('#wasg').oninput=e=>{WAK.sig=e.target.value;waSave();rb()};
+ $('#wasd').onclick=()=>{const n=nums();if(!n.length){ms('Chưa có số nhận. Nhập số có mã nước vào ô trên.');return}const u=x=>'https://wa.me/'+x+'?text='+encodeURIComponent(T.value);window.open(u(n[0]),'_blank');if(n.length>1){ms('Đã mở số 1/'+n.length+'. Bấm các nút bên dưới để mở tiếp.');const w=$('#wams');n.slice(1).forEach((x,i)=>{const bt=document.createElement('button');bt.textContent='Gửi số '+x;bt.style.marginLeft='6px';bt.onclick=()=>window.open(u(x),'_blank');w.appendChild(bt)})}else ms('Đã mở WhatsApp, bấm gửi trong WhatsApp.')};
+ $('#wacp').onclick=()=>{T.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}if(!ok&&navigator.clipboard)navigator.clipboard.writeText(T.value).then(()=>ms('Đã sao chép.'));else ms(ok?'Đã sao chép.':'Không sao chép được, hãy copy tay.')};
+ $('#waweb').onclick=()=>{window.open('https://web.whatsapp.com/','_blank');ms('Bấm Sao chép nội dung rồi dán vào nhóm WhatsApp.')}}
 function emDraw(){const el=$('#p-em');if(!el)return;if(!ADM){el.innerHTML='';return}if(!R||!R.rows){el.innerHTML='<div class="card">Chưa có số liệu. Nạp dữ liệu và bấm Tính toán trước.</div>';return}
  const p=emP(),d0=new Date(cfg.cut+'T12:00:00'),mo=d0.getMonth()+1;if(!EMK.due){const x=new Date();x.setDate(x.getDate()+10);EMK.due=x.toISOString().slice(0,10)}
  el.innerHTML=`<div class="card"><h3><i class="dt"></i>Email gửi Ban Giám đốc chi nhánh – kết quả xử lý tồn kho tháng ${mo}/${d0.getFullYear()}</h3>
@@ -415,7 +437,7 @@ function emDraw(){const el=$('#p-em');if(!el)return;if(!ADM){el.innerHTML='';ret
  $('#emdl').onclick=()=>{dl(emEml(EMK.b,$('#emb').innerHTML),'Email_'+EMK.b.replace(/\s+/g,'_')+'_'+cfg.cut+'.eml');ms('Đã tải thư nháp. Bấm đúp file .eml để mở bằng Outlook.')};
  $('#emall').onclick=async()=>{for(const b of BCX){const o=EMK.b;EMK.b=b;const bl=emEml(b);EMK.b=o;dl(bl,'Email_'+b.replace(/\s+/g,'_')+'_'+cfg.cut+'.eml');await new Promise(r=>setTimeout(r,400))}ms('Đã tải '+BCX.length+' thư nháp (trình duyệt có thể hỏi cho phép tải nhiều file).')};
  $('#emcp').onclick=()=>{const r=document.createRange();r.selectNodeContents($('#emb'));const s=getSelection();s.removeAllRanges();s.addRange(r);let ok=false;try{ok=document.execCommand('copy')}catch(e){}s.removeAllRanges();ms(ok?'Đã sao chép. Dán vào thư (Ctrl+V).':'Không sao chép được, hãy bôi đen và copy tay.')};
- $('#emml').onclick=()=>{const e=emBuild(EMK.b,EMK.lang),p=emP();location.href='mailto:'+encodeURIComponent(p.to.replace(/;/g,','))+'?cc='+encodeURIComponent(p.cc.replace(/;/g,','))+'&subject='+encodeURIComponent(e.subj)+'&body='+encodeURIComponent($('#emb').innerText.slice(0,1500))}}
+ $('#emml').onclick=()=>{const e=emBuild(EMK.b,EMK.lang),p=emP();location.href='mailto:'+encodeURIComponent(p.to.replace(/;/g,','))+'?cc='+encodeURIComponent(p.cc.replace(/;/g,','))+'&subject='+encodeURIComponent(e.subj)+'&body='+encodeURIComponent($('#emb').innerText.slice(0,1500))};waDraw()}
 $('#adm').onclick=async()=>{if(ADM){setAdm(false);return}const pw=prompt(tr('Mật khẩu admin:'));if(pw==null)return;try{const r=await gr('adminCheck',pw);if(r&&r.ok)setAdm(true,pw,true);else alert((r&&r.msg)||'Sai mật khẩu admin.')}catch(e){alert('Không kiểm tra được: '+e.message)}};
 if(GS)(async()=>{try{const r=await gr('adminCheck',ADMPW);if(r&&r.ok)setAdm(true,ADMPW)}catch(e){}})();
 if(GS){$('#csv').disabled=false;$('#csv').onclick=()=>R?cloudSave():cl('Chưa có kết quả để lưu: nạp file và bấm Tính toán trước.',1);$('#cld').onclick=()=>{const v=$('#cs').value;v?cloudLoad(v):cl('Chưa có phiên nào trên Sheet.',1)};
