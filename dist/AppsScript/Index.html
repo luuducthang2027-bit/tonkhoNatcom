@@ -281,6 +281,7 @@ NT.calc=(S,cfg)=>{
  if(PK&&PK.tot!=null){const mo=mm[cmk]||{x:0,tl:0,th:0},nn=NM[cmk]||0,pl=PK.tot+nn+(mo.th||0)-(mo.x||0)-(mo.tl||0),adj=tot-pl;
   bridge={from:pmk,to:cmk,steps:[['Tồn '+pmk,PK.tot,'t'],['Nhập NCC',nn,'+'],['Nhập thu hồi',mo.th||0,'+'],['Xuất ra trạm',-(mo.x||0),'-'],['Thanh lý',-(mo.tl||0),'-'],['Điều chỉnh / khác',adj,'a'],['Tồn '+cmk,tot,'t']]}}
  const dq=[],dqa=(ok,t,d)=>dq.push({ok,t,d});
+ {const ys=Object.keys(yr).map(Number).sort((a,b)=>a-b),r1=inv?tot/inv*100:0;dqa(!inv?0:(r1>25||ys[0]>2020)?0:1,'Tổng đầu tư NCC đủ lịch sử',!inv?'Chưa có file nhập từ NCC, KPI không tính được':'Đầu tư '+n0(inv)+' USD, năm '+ys[0]+'–'+ys[ys.length-1]+((r1>25||ys[0]>2020)?'. KPI01 '+r1.toFixed(1)+'% bất thường: file Import_Summary NCC có thể thiếu các năm trước, cần nạp bản nhập từ trước đến nay':'. Đủ lịch sử'));}
  {const ts=a=>a[a.length-1][a[0].length-1],t1=ts(tabs.find(t=>t.n==='Ton_ChiNhanh').a),t2=ts(tabs.find(t=>t.n==='TH').a);
   dqa(Math.abs(t1-tot)<1&&Math.abs(t2-tot)<1?1:2,'Tổng các bảng bằng tổng tồn','Tồn chi nhánh '+n0(t1)+', TH '+n0(t2)+', tổng dòng '+n0(tot)+' USD');
   const rd=rowsOf('ct').filter(r=>{const k=String(r[c.k]).trim();return k&&k[0]!=='('}).length;dqa(rd===R.length?1:0,'Số dòng đọc bằng số dòng tính',n0(rd)+' dòng hợp lệ trong file, '+n0(R.length)+' dòng được tính');
