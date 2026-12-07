@@ -202,6 +202,6 @@ NT.calc=(S,cfg)=>{
   dqa(ds.filter(r=>r[4]!=='Khớp').length?0:1,'Đối soát tồn biểu đồ và tồn tiền',ds.filter(r=>r[4]!=='Khớp').length+' / '+ds.length+' mã kho lệch')}
  const dscore=Math.max(0,100-dq.reduce((a,x)=>a+(x.ok===2?15:x.ok===0?6:0),0));
  const files={have:['cat','ct','tt','td','ncc','pnk','sn','ex','tl'].filter(k=>k==='cat'?!!S.cat:S[k]&&S[k].rows&&S[k].rows.length).length,total:9};
- return{dq:{score:dscore,checks:dq,files},bridge,inv,invY,cv:CVo,cq:CQo,tabs,bad:BL,kpi,n:R.length,issues:I,rows:R,mem:{kp:KPM,ds:S.__ds,ic:IC,lo:SH,pn:[...PN],sn:[...SN],mon:mm}}};
+ return{dq:{score:dscore,checks:dq,files},bridge,inv,invY,cv:CVo,cq:CQo,tabs,bad:BL,kpi,n:R.length,issues:I,rows:R,mem:{gt:(S.mem||{}).gt,kp:KPM,ds:S.__ds,ic:IC,lo:SH,pn:[...PN],sn:[...SN],mon:mm}}};
 })();
 if(typeof module!=='undefined')module.exports=NT;
