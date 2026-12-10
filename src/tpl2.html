@@ -668,4 +668,4 @@ if(GS){$('#csv').disabled=false;$('#csv').onclick=()=>R?cloudSave():cl('Chưa c�
  cloudList().then(L=>{if(L.length){cl('Có '+L.length+' phiên trên Sheet, đang mở phiên mới nhất…');cloudLoad(L[0].id)}else cl('Chưa có phiên nào trên Sheet. Nạp file, bấm Tính toán, tool sẽ tự lưu lên Google Sheet.')}).catch(e=>cl('Không đọc được Sheet: '+e.message+'. Kiểm tra đã cấp quyền cho Web App.',1))}
 else{$('#cl').textContent='Bản này chưa nối Google Sheet. Dán link Web App Apps Script (…/exec) vào ô dưới rồi bấm Kết nối; hoặc dùng nút "Lưu phiên / Mở phiên" (file .json).';$('#csv').disabled=true;$('#cld').disabled=true}
 if(!AS){$('#apibox').style.display='flex';$('#apiu').value=APIU;$('#apik').value=APIK;$('#apis').onclick=()=>{sv('nt-api',$('#apiu').value.trim());sv('nt-apik',$('#apik').value.trim());location.reload()}}
-</script></body></html>
+</script><script src="/assethome/sso.js" data-app="kho"></script></body></html>
