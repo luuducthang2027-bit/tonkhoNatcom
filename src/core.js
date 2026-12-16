@@ -181,12 +181,15 @@ NT.calc=(S,cfg)=>{
  I.sort((a,b)=>'err warn info'.indexOf(a.lv)-'err warn info'.indexOf(b.lv));
 
  /* ===== kiểm tra chất lượng dữ liệu, so kỳ trước, biểu đồ cầu ===== */
- const MKP=(S.mem||{}).kp||{},cmk=mk(cut),pmk=Object.keys(MKP).filter(k=>k<cmk).sort().pop(),PK=pmk?MKP[pmk]:null;
+ const MKP=(S.mem||{}).kp||{},cmk=mk(cut);let pmk=Object.keys(MKP).filter(k=>k<cmk).sort().pop(),PK=pmk?MKP[pmk]:null,pSrc='';
+ if(!PK||PK.tot==null){const pd=new Date(cut.getFullYear(),cut.getMonth()-1,1),pk0=mk(pd),pt=parseFloat(cfg.pt),gx=(((S.mem||{}).gt||{})[pk0]||{}).sum;
+  if(pt>0){pmk=pk0;PK={v:null,tot:pt,src:'nhập tay'};pSrc='nhập tay'}
+  else if(gx&&gx.Natcom&&gx.Natcom.tk>0){pmk=pk0;PK={v:null,tot:gx.Natcom.tk,src:'báo cáo 9 thị trường'};pSrc='báo cáo 9 thị trường'}}
  kpi.forEach((k,i)=>{k[4]=PK&&PK.v&&PK.v[i]!=null?PK.v[i]:null});
- const KPM={...MKP};KPM[cmk]={v:kpi.map(k=>k[1]),tot};{const ks=Object.keys(KPM).sort().slice(-14),o={};ks.forEach(k=>o[k]=KPM[k]);Object.keys(KPM).forEach(k=>{if(!(k in o))delete KPM[k]})}
+ const KPM={...MKP};if(pSrc&&!KPM[pmk])KPM[pmk]={v:null,tot:PK.tot,src:pSrc};KPM[cmk]={v:kpi.map(k=>k[1]),tot};{const ks=Object.keys(KPM).sort().slice(-14),o={};ks.forEach(k=>o[k]=KPM[k]);Object.keys(KPM).forEach(k=>{if(!(k in o))delete KPM[k]})}
  let bridge=null;
  if(PK&&PK.tot!=null){const mo=mm[cmk]||{x:0,tl:0,th:0},nn=NM[cmk]||0,pl=PK.tot+nn+(mo.th||0)-(mo.x||0)-(mo.tl||0),adj=tot-pl;
-  bridge={from:pmk,to:cmk,steps:[['Tồn '+pmk,PK.tot,'t'],['Nhập NCC',nn,'+'],['Nhập thu hồi',mo.th||0,'+'],['Xuất ra trạm',-(mo.x||0),'-'],['Thanh lý',-(mo.tl||0),'-'],['Điều chỉnh / khác',adj,'a'],['Tồn '+cmk,tot,'t']]}}
+  bridge={from:pmk,to:cmk,src:pSrc,steps:[['Tồn '+pmk+(pSrc?' ('+pSrc+')':''),PK.tot,'t'],['Nhập NCC',nn,'+'],['Nhập thu hồi',mo.th||0,'+'],['Xuất ra trạm',-(mo.x||0),'-'],['Thanh lý',-(mo.tl||0),'-'],['Điều chỉnh / khác',adj,'a'],['Tồn '+cmk,tot,'t']]}}
  const dq=[],dqa=(ok,t,d)=>dq.push({ok,t,d});
  {const ys=Object.keys(yr).map(Number).sort((a,b)=>a-b),r1=inv?tot/inv*100:0;dqa(!inv?0:(r1>25||ys[0]>2020)?0:1,'Tổng đầu tư NCC đủ lịch sử',!inv?'Chưa có file nhập từ NCC, KPI không tính được':'Đầu tư '+n0(inv)+' USD, năm '+ys[0]+'–'+ys[ys.length-1]+((r1>25||ys[0]>2020)?'. KPI01 '+r1.toFixed(1)+'% bất thường: file Import_Summary NCC có thể thiếu các năm trước, cần nạp bản nhập từ trước đến nay':'. Đủ lịch sử'));}
  {const ts=a=>a[a.length-1][a[0].length-1],t1=ts(tabs.find(t=>t.n==='Ton_ChiNhanh').a),t2=ts(tabs.find(t=>t.n==='TH').a);
