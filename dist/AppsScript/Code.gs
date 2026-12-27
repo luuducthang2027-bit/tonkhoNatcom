@@ -15,8 +15,10 @@ function api_(p) {
     if (fn !== 'adminCheck' && fn !== 'saveSnap' && !qlts_(p.tk, 'kho') && !(p.pw && isAdmin_(p.pw)) && !(key && String(p.key || '') === key)) return out({ ok: false, error: 'LOGIN' });
     if (fn === 'listSnaps') return out({ ok: true, data: listSnaps_() });
     if (fn === 'loadSnap') return out({ ok: true, data: loadSnap_(a[0]) });
-    if (fn === 'saveSnap') return out({ ok: true, data: saveSnap_(a[0], a[1], a[2]) });
-    if (fn === 'adminCheck') return out({ ok: true, data: adminCheck_(a[0]) });
+    // Admin trang chủ AssetHome = admin tool (không cần mật khẩu admin riêng của tool)
+    var portalAdmin = (function () { var q = qlts_(p.tk, 'kho'); return !!(q && q.role === 'admin'); })();
+    if (fn === 'saveSnap') return out({ ok: true, data: saveSnap_(a[0], a[1], a[2], portalAdmin) });
+    if (fn === 'adminCheck') return out({ ok: true, data: portalAdmin ? { ok: true, portal: true } : adminCheck_(a[0]) });
     return out({ ok: false, error: 'Hàm không hợp lệ' });
   } catch (e) { return out({ ok: false, error: String(e.message || e) }); }
 }
@@ -73,8 +75,8 @@ function adminCheck_(pw) {
   var k = PropertiesService.getScriptProperties().getProperty('ADMIN_KEY');
   return { ok: false, msg: k ? 'Sai mật khẩu admin.' : 'Chưa đặt mật khẩu admin: mở Apps Script, sửa và chạy hàm datMatKhauAdmin().' };
 }
-function saveSnap_(cut, txt, pw) {
-  if (!isAdmin_(pw)) throw new Error('Cần đăng nhập admin để lưu phiên');
+function saveSnap_(cut, txt, pw, portalAdmin) {
+  if (portalAdmin !== true && !isAdmin_(pw)) throw new Error('Cần đăng nhập admin để lưu phiên');
   cut = String(cut);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(cut)) throw new Error('Ngày chốt không hợp lệ');
   var lock = LockService.getScriptLock(); lock.waitLock(30000);
