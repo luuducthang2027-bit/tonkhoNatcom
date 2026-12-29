@@ -10,9 +10,11 @@ function api_(p) {
   var out = function (o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); };
   try {
     var a = p.args || [], fn = p.fn;
-    // Mọi lệnh đều phải đăng nhập AssetHome và được cấp tool "kho". Quyền admin = vai trò admin của tài khoản AssetHome
+    // Tab "Phiếu đi đường" mở công khai theo yêu cầu: CHỈ lệnh đọc này không cần đăng nhập, và chỉ trả dữ liệu phiếu.
+    if (fn === 'pdLoad') return out({ ok: true, data: pdLoad_() });
+    // Mọi lệnh khác đều phải đăng nhập AssetHome và được cấp tool "kho". Quyền admin = vai trò admin của tài khoản AssetHome
     // (không còn mật khẩu admin dùng chung, không còn khóa KEY). Lệnh ghi và kiểm tra admin luôn đọc lại tài khoản, không dùng bộ nhớ đệm.
-    var sensitive = (fn === 'saveSnap' || fn === 'whoami' || fn === 'adminCheck');
+    var sensitive = (fn === 'saveSnap' || fn === 'pdSave' || fn === 'whoami' || fn === 'adminCheck');
     var u = qlts_(p.tk, 'kho', sensitive);
     if (!u) return out({ ok: false, error: 'LOGIN' });
     var admin = u.role === 'admin';
@@ -23,6 +25,10 @@ function api_(p) {
     if (fn === 'saveSnap') {
       if (!admin) return out({ ok: false, error: 'Chỉ tài khoản admin AssetHome được lưu phiên' });
       return out({ ok: true, data: saveSnap_(a[0], a[1], u.user) });
+    }
+    if (fn === 'pdSave') {
+      if (!admin) return out({ ok: false, error: 'Chỉ tài khoản admin AssetHome được nạp file phiếu' });
+      return out({ ok: true, data: pdSave_(a[0], a[1], a[2], u.user) });
     }
     return out({ ok: false, error: 'Hàm không hợp lệ' });
   } catch (e) { return out({ ok: false, error: String(e.message || e) }); }
@@ -97,6 +103,68 @@ function loadSnap_(id) {
   var v = sh.getRange(rows[0], 4, rows[rows.length - 1] - rows[0] + 1, 2).getValues();
   v.sort(function (a, b) { return Number(a[0]) - Number(b[0]); });
   return v.map(function (r) { return String(r[1]); }).join('');
+}
+/* ===== Phiếu đi đường =====
+   Tab "PhieuDiDuong": sổ phiếu nén cắt khúc (đừng sửa tay). Tab "PhieuDiDuong_TongHop": bảng tổng hợp từng lần nạp, đọc được. */
+var PD_SHEET = 'PhieuDiDuong', PD_SUM = 'PhieuDiDuong_TongHop';
+function pdSh_() {
+  var s = ss_(), sh = s.getSheetByName(PD_SHEET);
+  if (!sh) {
+    sh = s.insertSheet(PD_SHEET);
+    sh.getRange('A1:D1').setValues([['Cập nhật (ms)', 'Người nạp', 'Khúc', 'Dữ liệu nén – không sửa tay']]).setFontWeight('bold');
+    sh.getRange('A:D').setNumberFormat('@'); sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function pdAt_(sh) {
+  var n = sh.getLastRow(), at = 0;
+  if (n > 1) sh.getRange(2, 1, n - 1, 1).getValues().forEach(function (r) { at = Math.max(at, Number(r[0]) || 0); });
+  return at;
+}
+function pdLoad_() {
+  var c = CacheService.getScriptCache(), m = c.get('pd_meta');
+  if (m) {
+    m = JSON.parse(m); var ks = []; for (var i = 0; i < m.n; i++) ks.push('pd_' + m.at + '_' + i);
+    var g = c.getAll(ks), t = ''; for (i = 0; i < ks.length; i++) { if (g[ks[i]] == null) { t = null; break; } t += g[ks[i]]; }
+    if (t) return { at: m.at, txt: t };
+  }
+  var sh = ss_().getSheetByName(PD_SHEET); if (!sh) return { at: 0, txt: '' };
+  var at = pdAt_(sh); if (!at) return { at: 0, txt: '' };
+  var v = sh.getRange(2, 1, sh.getLastRow() - 1, 4).getValues().filter(function (r) { return Number(r[0]) === at; });
+  v.sort(function (a, b) { return Number(a[2]) - Number(b[2]); });
+  var parts = v.map(function (r) { return String(r[3]); }), o = {};
+  try {
+    parts.forEach(function (p, i) { o['pd_' + at + '_' + i] = p; }); c.putAll(o, 1800);
+    c.put('pd_meta', JSON.stringify({ at: at, n: parts.length }), 1800);
+  } catch (e) {}
+  return { at: at, txt: parts.join('') };
+}
+function pdSave_(txt, base, sum, who) {
+  txt = String(txt || '');
+  if (!/^(gz|js):/.test(txt)) throw new Error('Dữ liệu phiếu không đúng định dạng');
+  if (txt.length > 8000000) throw new Error('Dữ liệu phiếu quá lớn');
+  var lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    var sh = pdSh_(), cur = pdAt_(sh);
+    if (cur !== (Number(base) || 0)) throw new Error('CONFLICT'); // máy khác vừa nạp: trình duyệt sẽ tải bản mới, gộp rồi lưu lại
+    var at = Math.max(new Date().getTime(), cur + 1), rows = [], old = sh.getLastRow() - 1;
+    for (var i = 0, k = 0; i < txt.length; i += CHUNK, k++) rows.push([String(at), String(who || ''), String(k), txt.substr(i, CHUNK)]);
+    sh.getRange(old + 2, 1, rows.length, 4).setNumberFormat('@').setValues(rows);
+    SpreadsheetApp.flush();
+    if (old > 0) sh.deleteRows(2, old); // ghi bản mới xong mới xóa bản cũ
+    CacheService.getScriptCache().remove('pd_meta');
+    try { pdSum_(sum); } catch (e) {}
+    return { at: at };
+  } finally { lock.releaseLock(); }
+}
+function pdSum_(sum) {
+  if (!Array.isArray(sum) || !sum.length) return;
+  var s = ss_(), sh = s.getSheetByName(PD_SUM) || s.insertSheet(PD_SUM), H = ['Ngày báo cáo', 'Phiếu treo', 'USD treo', 'Mới phát sinh', 'USD mới', 'Đã xử lý so lần trước', 'USD đã xử lý', 'Rời danh sách chưa rõ', 'Lũy kế xử lý', 'Lũy kế USD'];
+  var v = sum.slice(-1000).filter(function (r) { return /^\d{4}-\d{2}-\d{2}$/.test(String(r[0])); }).map(function (r) {
+    return H.map(function (_, i) { return i ? (r[i] === '' || r[i] == null || isNaN(r[i]) ? '' : Number(r[i])) : String(r[0]); });
+  });
+  sh.clearContents(); sh.getRange(1, 1, 1, H.length).setValues([H]).setFontWeight('bold'); sh.setFrozenRows(1);
+  if (v.length) { sh.getRange(2, 1, v.length, 1).setNumberFormat('@'); sh.getRange(2, 1, v.length, H.length).setValues(v); }
 }
 /* Chạy thử 1 lần trong trình soạn thảo để cấp quyền Sheet/Drive. */
 function authorize() { return ss_().getUrl(); }
