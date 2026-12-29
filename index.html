@@ -939,7 +939,7 @@ function pdPrice(st){if(!R||!R.rows)return -1;const m={},rt=+cfg.rate||1,use=new
 /* ---- tính toán ---- */
 const pdLast=()=>PD.D[PD.D.length-1]||'',pdVal=it=>{let v=0,ms=0;(it||[]).forEach(x=>{const p=PD.P[x[0]];if(p)v+=p*x[1];else ms++});return{v,ms}};
 function pdCalc(){const T=pdLast(),w=PD.W[T]||'';PDX=[];PDR=[];for(const px in PD.N){const n=PD.N[px],o={px,src:n[0],b:pdBr(n[0]),d1:n[1],wh:n[2],gr:n[3],co:n[4],d2:n[5],fs:n[6],ls:n[7],it:n[8]||null,to:n[2]||n[3],t:n[2]?'k':/THANH_?LY/.test(n[3])?'l':'s'};Object.assign(o,pdVal(o.it));
-  if(o.d2){o.st='R';o.x=o.d1?pdDays(o.d1,o.d2):null;PDR.push(o)}else{o.st=o.ls===T||(o.d1&&w&&o.d1<w)?'T':'G';o.age=o.d1?Math.max(0,pdDays(o.d1,T)):null;PDX.push(o)}}}
+  if(o.d2){o.st='R';o.x=o.d1?pdDays(o.d1,o.d2):null;if(o.x===-1)o.x=0;/* xuất ra nhập kho luôn: hệ thống ghi ngày nhận sớm hơn 1 ngày, tính là nhận ngay */PDR.push(o)}else{o.st=o.ls===T||(o.d1&&w&&o.d1<w)?'T':'G';o.age=o.d1?Math.max(0,pdDays(o.d1,T)):null;PDX.push(o)}}}
 const pdOpen=()=>PDX.filter(o=>o.st==='T');
 /* bảng lũy kế theo tháng: tính ngay từ ngày xuất và ngày nhận, không cần lần nạp trước */
 function pdMonths(b){const m={},A=(d,i)=>{const k=d.slice(0,7);(m[k]=m[k]||[0,0])[i]++},ok=o=>!b||o.b===b;PDX.forEach(o=>{if(o.st==='T'&&o.d1&&ok(o))A(o.d1,0)});PDR.forEach(o=>{if(!o.d1||!ok(o))return;A(o.d1,0);A(o.d2>o.d1?o.d2:o.d1,1)});let x=0,y=0;return Object.keys(m).sort().map(k=>{x+=m[k][0];y+=m[k][1];return{k,e:m[k][0],r:m[k][1],x,y,o:x-y}})}
