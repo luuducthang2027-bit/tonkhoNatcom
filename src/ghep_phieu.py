@@ -8,7 +8,7 @@ def one(t,a,b):
     assert t.count(a)==1,(t.count(a),a[:80]); return t.replace(a,b)
 for f in ('src/tpl2.html','index.html'):
     t=open(root+'/'+f,encoding='utf8').read()
-    t=one(t,"['Kiểm soát',[['ds',","['Kiểm soát',[['dd','Phiếu đi đường','Hàng đã xuất kho, bên nhận chưa xác nhận: tồn gì, ngày nào, từ đâu đi đâu (ai cũng xem được)'],['ds',")
+    t=one(t,"['Kiểm soát',[['ds',","['Kiểm soát',[['dd','Phiếu đi đường','Hàng chuyển từ kho đến kho, kho nhận chưa xác nhận'],['ds',")
     t=one(t,'<section class="pg" id="p-ds"></section>','<section class="pg" id="p-dd"></section><section class="pg" id="p-ds"></section>')
     t=one(t,"function go(id){if(!ADM","function go(id){if(window.NOLOG&&id!=='dd'){pdNeed();return}if(!ADM")
     # phiên hết hạn: đang xem Phiếu đi đường thì không che màn hình

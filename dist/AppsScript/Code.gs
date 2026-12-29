@@ -10,8 +10,9 @@ function api_(p) {
   var out = function (o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); };
   try {
     var a = p.args || [], fn = p.fn;
-    // Tab "Phiếu đi đường" mở công khai theo yêu cầu: CHỈ lệnh đọc này không cần đăng nhập, và chỉ trả dữ liệu phiếu.
-    if (fn === 'pdLoad') return out({ ok: true, data: pdLoad_() });
+    // Tab "Phiếu đi đường" mở công khai theo yêu cầu: CHỈ lệnh đọc này không cần đăng nhập.
+    // Mọi người chỉ nhận bản công khai (phiếu kho → kho). Phiếu kho → trạm và thanh lý chỉ trả cho admin AssetHome.
+    if (fn === 'pdLoad') { var pu = p.tk ? qlts_(p.tk, 'kho', true) : null; return out({ ok: true, data: pdLoad_(!!pu && pu.role === 'admin') }); }
     // Mọi lệnh khác đều phải đăng nhập AssetHome và được cấp tool "kho". Quyền admin = vai trò admin của tài khoản AssetHome
     // (không còn mật khẩu admin dùng chung, không còn khóa KEY). Lệnh ghi và kiểm tra admin luôn đọc lại tài khoản, không dùng bộ nhớ đệm.
     var sensitive = (fn === 'saveSnap' || fn === 'pdSave' || fn === 'whoami' || fn === 'adminCheck');
@@ -28,7 +29,7 @@ function api_(p) {
     }
     if (fn === 'pdSave') {
       if (!admin) return out({ ok: false, error: 'Chỉ tài khoản admin AssetHome được nạp file phiếu' });
-      return out({ ok: true, data: pdSave_(a[0], a[1], a[2], u.user) });
+      return out({ ok: true, data: pdSave_(a[0], a[1], a[2], u.user, a[3]) });
     }
     return out({ ok: false, error: 'Hàm không hợp lệ' });
   } catch (e) { return out({ ok: false, error: String(e.message || e) }); }
@@ -106,11 +107,11 @@ function loadSnap_(id) {
 }
 /* ===== Phiếu đi đường =====
    Tab "PhieuDiDuong": sổ phiếu nén cắt khúc (đừng sửa tay). Tab "PhieuDiDuong_TongHop": bảng tổng hợp từng lần nạp, đọc được. */
-var PD_SHEET = 'PhieuDiDuong', PD_SUM = 'PhieuDiDuong_TongHop';
-function pdSh_() {
-  var s = ss_(), sh = s.getSheetByName(PD_SHEET);
+var PD_SHEET = 'PhieuDiDuong', PD_PUB = 'PhieuDiDuong_CongKhai', PD_SUM = 'PhieuDiDuong_TongHop';
+function pdSh_(name) {
+  var s = ss_(), sh = s.getSheetByName(name);
   if (!sh) {
-    sh = s.insertSheet(PD_SHEET);
+    sh = s.insertSheet(name);
     sh.getRange('A1:D1').setValues([['Cập nhật (ms)', 'Người nạp', 'Khúc', 'Dữ liệu nén – không sửa tay']]).setFontWeight('bold');
     sh.getRange('A:D').setNumberFormat('@'); sh.setFrozenRows(1);
   }
@@ -121,38 +122,38 @@ function pdAt_(sh) {
   if (n > 1) sh.getRange(2, 1, n - 1, 1).getValues().forEach(function (r) { at = Math.max(at, Number(r[0]) || 0); });
   return at;
 }
-function pdLoad_() {
-  var c = CacheService.getScriptCache(), m = c.get('pd_meta');
-  if (m) {
-    m = JSON.parse(m); var ks = []; for (var i = 0; i < m.n; i++) ks.push('pd_' + m.at + '_' + i);
-    var g = c.getAll(ks), t = ''; for (i = 0; i < ks.length; i++) { if (g[ks[i]] == null) { t = null; break; } t += g[ks[i]]; }
-    if (t) return { at: m.at, txt: t };
-  }
-  var sh = ss_().getSheetByName(PD_SHEET); if (!sh) return { at: 0, txt: '' };
-  var at = pdAt_(sh); if (!at) return { at: 0, txt: '' };
+function pdRead_(name) {
+  var sh = ss_().getSheetByName(name), at = sh ? pdAt_(sh) : 0; if (!at) return { at: 0, txt: '' };
   var v = sh.getRange(2, 1, sh.getLastRow() - 1, 4).getValues().filter(function (r) { return Number(r[0]) === at; });
   v.sort(function (a, b) { return Number(a[2]) - Number(b[2]); });
-  var parts = v.map(function (r) { return String(r[3]); }), o = {};
-  try {
-    parts.forEach(function (p, i) { o['pd_' + at + '_' + i] = p; }); c.putAll(o, 1800);
-    c.put('pd_meta', JSON.stringify({ at: at, n: parts.length }), 1800);
-  } catch (e) {}
-  return { at: at, txt: parts.join('') };
+  return { at: at, txt: v.map(function (r) { return String(r[3]); }).join('') };
 }
-function pdSave_(txt, base, sum, who) {
-  txt = String(txt || '');
+function pdWrite_(name, txt, at, who) {
+  var sh = pdSh_(name), rows = [], old = sh.getLastRow() - 1;
+  for (var i = 0, k = 0; i < txt.length; i += CHUNK, k++) rows.push([String(at), String(who || ''), String(k), txt.substr(i, CHUNK)]);
+  sh.getRange(old + 2, 1, rows.length, 4).setNumberFormat('@').setValues(rows);
+  SpreadsheetApp.flush();
+  if (old > 0) sh.deleteRows(2, old); // ghi bản mới xong mới xóa bản cũ
+}
+function pdLoad_(admin) {
+  if (admin) { var f = pdRead_(PD_SHEET), ps = ss_().getSheetByName(PD_PUB); return { at: f.at, txt: f.txt, full: true, pub: !!ps && pdAt_(ps) === f.at }; }
+  var c = CacheService.getScriptCache(), m = c.get('pdpub'); if (m) return JSON.parse(m);
+  var r = pdRead_(PD_PUB), o = { at: r.at, txt: r.txt, full: false }, j = JSON.stringify(o);
+  if (r.at && j.length < 90000) try { c.put('pdpub', j, 1800); } catch (e) {}
+  return o;
+}
+function pdSave_(txt, base, sum, who, pub) {
+  txt = String(txt || ''); pub = String(pub || '');
   if (!/^(gz|js):/.test(txt)) throw new Error('Dữ liệu phiếu không đúng định dạng');
-  if (txt.length > 8000000) throw new Error('Dữ liệu phiếu quá lớn');
+  if (!/^(gz|js):/.test(pub)) throw new Error('Trang đang mở là bản cũ: tải lại trang (Ctrl+F5) rồi nạp lại');
+  if (txt.length + pub.length > 8000000) throw new Error('Dữ liệu phiếu quá lớn');
   var lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
-    var sh = pdSh_(), cur = pdAt_(sh);
+    var cur = pdAt_(pdSh_(PD_SHEET));
     if (cur !== (Number(base) || 0)) throw new Error('CONFLICT'); // máy khác vừa nạp: trình duyệt sẽ tải bản mới, gộp rồi lưu lại
-    var at = Math.max(new Date().getTime(), cur + 1), rows = [], old = sh.getLastRow() - 1;
-    for (var i = 0, k = 0; i < txt.length; i += CHUNK, k++) rows.push([String(at), String(who || ''), String(k), txt.substr(i, CHUNK)]);
-    sh.getRange(old + 2, 1, rows.length, 4).setNumberFormat('@').setValues(rows);
-    SpreadsheetApp.flush();
-    if (old > 0) sh.deleteRows(2, old); // ghi bản mới xong mới xóa bản cũ
-    CacheService.getScriptCache().remove('pd_meta');
+    var at = Math.max(new Date().getTime(), cur + 1);
+    pdWrite_(PD_SHEET, txt, at, who); pdWrite_(PD_PUB, pub, at, who);
+    CacheService.getScriptCache().remove('pdpub');
     try { pdSum_(sum); } catch (e) {}
     return { at: at };
   } finally { lock.releaseLock(); }
