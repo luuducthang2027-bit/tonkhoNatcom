@@ -9,16 +9,21 @@ var SHEET = 'PhienChung', CHUNK = 45000;
 function api_(p) {
   var out = function (o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); };
   try {
-    var key = PropertiesService.getScriptProperties().getProperty('KEY');
     var a = p.args || [], fn = p.fn;
-    // Xem phiên: phải đăng nhập AssetHome (được cấp tool "kho"), hoặc có mật khẩu admin / KEY của tool
-    if (fn !== 'adminCheck' && fn !== 'saveSnap' && !qlts_(p.tk, 'kho') && !(p.pw && isAdmin_(p.pw)) && !(key && String(p.key || '') === key)) return out({ ok: false, error: 'LOGIN' });
+    // Mọi lệnh đều phải đăng nhập AssetHome và được cấp tool "kho". Quyền admin = vai trò admin của tài khoản AssetHome
+    // (không còn mật khẩu admin dùng chung, không còn khóa KEY). Lệnh ghi và kiểm tra admin luôn đọc lại tài khoản, không dùng bộ nhớ đệm.
+    var sensitive = (fn === 'saveSnap' || fn === 'whoami' || fn === 'adminCheck');
+    var u = qlts_(p.tk, 'kho', sensitive);
+    if (!u) return out({ ok: false, error: 'LOGIN' });
+    var admin = u.role === 'admin';
+    if (fn === 'whoami') return out({ ok: true, data: { admin: admin, user: u.user, name: u.name } });
+    if (fn === 'adminCheck') return out({ ok: true, data: admin ? { ok: true } : { ok: false, msg: 'Tài khoản AssetHome này chưa có vai trò admin.' } });
     if (fn === 'listSnaps') return out({ ok: true, data: listSnaps_() });
     if (fn === 'loadSnap') return out({ ok: true, data: loadSnap_(a[0]) });
-    // Admin trang chủ AssetHome = admin tool (không cần mật khẩu admin riêng của tool)
-    var portalAdmin = (function () { var q = qlts_(p.tk, 'kho'); return !!(q && q.role === 'admin'); })();
-    if (fn === 'saveSnap') return out({ ok: true, data: saveSnap_(a[0], a[1], a[2], portalAdmin) });
-    if (fn === 'adminCheck') return out({ ok: true, data: portalAdmin ? { ok: true, portal: true } : adminCheck_(a[0]) });
+    if (fn === 'saveSnap') {
+      if (!admin) return out({ ok: false, error: 'Chỉ tài khoản admin AssetHome được lưu phiên' });
+      return out({ ok: true, data: saveSnap_(a[0], a[1], u.user) });
+    }
     return out({ ok: false, error: 'Hàm không hợp lệ' });
   } catch (e) { return out({ ok: false, error: String(e.message || e) }); }
 }
@@ -57,32 +62,14 @@ function find_(sh, cut) {
   for (var i = 0; i < v.length; i++) if (String(v[i][0]) === cut) { if (!first) first = i + 2; count++; }
   return { first: first, count: count };
 }
-function isAdmin_(pw) {
-  try {
-    var a = Session.getActiveUser().getEmail(), e = Session.getEffectiveUser().getEmail();
-    if (a && e && a === e) return true;
-  } catch (x) {}
-  var k = PropertiesService.getScriptProperties().getProperty('ADMIN_KEY');
-  if (!k || !pw) return false;
-  var c = CacheService.getScriptCache(), n = Number(c.get('adm_sai') || 0);
-  if (n >= 30) throw new Error('Nhập sai quá nhiều lần, thử lại sau 15 phút');
-  if (String(pw) === k) return true;
-  c.put('adm_sai', String(n + 1), 900);
-  return false;
-}
-function adminCheck_(pw) {
-  if (isAdmin_(pw)) return { ok: true };
-  var k = PropertiesService.getScriptProperties().getProperty('ADMIN_KEY');
-  return { ok: false, msg: k ? 'Sai mật khẩu admin.' : 'Chưa đặt mật khẩu admin: mở Apps Script, sửa và chạy hàm datMatKhauAdmin().' };
-}
-function saveSnap_(cut, txt, pw, portalAdmin) {
-  if (portalAdmin !== true && !isAdmin_(pw)) throw new Error('Cần đăng nhập admin để lưu phiên');
+function saveSnap_(cut, txt, who) {
   cut = String(cut);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(cut)) throw new Error('Ngày chốt không hợp lệ');
   var lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
-    var sh = sh_(), f = find_(sh, cut), at = new Date().getTime(), by = who_(), rows = [];
+    var sh = sh_(), f = find_(sh, cut), at = new Date().getTime(), by = String(who || who_() || ''), rows = [];
     if (!txt) throw new Error('Không có dữ liệu để lưu');
+    if (String(txt).length > 8000000) throw new Error('Dữ liệu phiên quá lớn');
     for (var i = 0, k = 0; i < txt.length; i += CHUNK, k++) rows.push([cut, String(at), by, String(k), txt.substr(i, CHUNK)]);
     var r0 = sh.getLastRow() + 1;
     sh.getRange(r0, 1, rows.length, 5).setNumberFormat('@').setValues(rows);
@@ -116,16 +103,17 @@ function authorize() { return ss_().getUrl(); }
 
 
 
-/* Mật khẩu admin: đặt trong Cài đặt dự án > Thuộc tính tập lệnh > ADMIN_KEY, không ghi trong mã. Admin mới thấy Nạp dữ liệu, Đối soát, Chưa phân loại và được lưu phiên. */
+/* Quyền admin lấy từ vai trò admin của tài khoản AssetHome (trang chủ > Người dùng & quyền). Không còn mật khẩu admin riêng của tool.
+   Nếu trước đây đã đặt thuộc tính tập lệnh ADMIN_KEY hoặc KEY: vào Cài đặt dự án > Thuộc tính tập lệnh và xóa chúng. */
 
 /* ===== Kiểm tra phiên đăng nhập trang chủ AssetHome (24/12/2026) =====
    Tool chỉ trả dữ liệu cho người đã đăng nhập trang chủ và được cấp quyền tool này.
    Đọc thẳng Google Sheet "Home Web" (cùng tài khoản chủ), không cần khóa bí mật trong mã. */
 var QLTS_HOME = '1pU9gkyYcVsawNL8U0Ck2kvjwCp6wwWr9C7cMMxWSodM';
-function qlts_(token, app) {
+function qlts_(token, app, fresh) {
   token = String(token || '');
   if (token.length < 40 || token.length > 120) return null;
-  var c = CacheService.getScriptCache(), k = 'ql_' + token, raw = c.get(k), u = null;
+  var c = CacheService.getScriptCache(), k = 'ql_' + token, raw = fresh ? null : c.get(k), u = null;
   if (raw) u = JSON.parse(raw);
   else {
     var ss = SpreadsheetApp.openById(QLTS_HOME), s = ss.getSheetByName('Sessions').getDataRange().getValues(), name = '';
@@ -134,8 +122,8 @@ function qlts_(token, app) {
     ss.getSheetByName('Users').getDataRange().getValues().slice(1).forEach(function (r) {
       if (String(r[0]).toLowerCase() === name && !(r[7] === false || String(r[7]).toUpperCase() === 'FALSE')) u = { user: name, name: String(r[3] || name), role: String(r[4]), apps: String(r[5] || ''), canImport: r[6] === true || String(r[6]).toUpperCase() === 'TRUE' };
     });
-    if (!u) return null;
-    c.put(k, JSON.stringify(u), 300);
+    if (!u) { c.remove(k); return null; }
+    c.put(k, JSON.stringify(u), fresh ? 60 : 300);
   }
   return u.role === 'admin' || u.apps === '*' || u.apps.split(',').indexOf(app) >= 0 ? u : null;
 }
