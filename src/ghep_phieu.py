@@ -19,6 +19,8 @@ for f in ('src/tpl2.html','index.html'):
     t=one(t,"if(GS)(async()=>{try{const r=await gr('whoami')","if(GS&&!window.NOLOG)(async()=>{try{const r=await gr('whoami')")
     t=one(t,"\n cloudList().then(L=>{if(L.length){cl('Có '","\n if(!window.NOLOG)cloudList().then(L=>{if(L.length){cl('Có '")
     t=one(t,"function draw(){const AK=","function draw(){if(window.PDRDY&&PDT==='i')pdDraw();const AK=")
+    # ngôn ngữ mặc định: tiếng Anh; ai đã tự chọn ngôn ngữ thì giữ nguyên
+    t=one(t,"localStorage.getItem('nt-lang')||'vi'}catch(e){return'vi'}","localStorage.getItem('nt-lang')||'en'}catch(e){return'en'}")
     if A in t: t=t[:t.index(A)]+A+'\n'+js+'\n'+B+t[t.index(B)+len(B):]
     else:
         k="const admOn=nav=>{"; assert t.count(k)==1; t=t.replace(k,A+'\n'+js+'\n'+B+'\n'+k)

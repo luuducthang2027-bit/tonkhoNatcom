@@ -333,7 +333,7 @@ const PVB=[["Men anpil, chay pa lou.", "Nhiều bàn tay thì gánh nặng hóa 
 let PVI=-1;
 function pvNext(){let q;try{q=JSON.parse(localStorage.getItem('nt-pv')||'[]')}catch(e){q=[]}if(!Array.isArray(q)||!q.length){q=PVB.map((_,i)=>i);for(let i=q.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[q[i],q[j]]=[q[j],q[i]]}}PVI=q.shift();try{localStorage.setItem('nt-pv',JSON.stringify(q))}catch(e){}}
 function pvShow(){const e=$('#pvb');if(!e)return;if(PVI<0)pvNext();const p=PVB[PVI],k=LANG==='en'?2:LANG==='ht'?0:1,lb=LANG==='en'?'Haitian proverb':LANG==='ht'?'Pwovèb Ayisyen':'Châm ngôn Haiti';e.innerHTML='<b></b> <span></span>';e.firstChild.textContent=lb+':';e.lastChild.textContent='“'+p[k].replace(/[.!]$/,'')+(LANG==='ht'?'':'')+'”';e.title=LANG==='ht'?p[1]:p[0]}
-const LOC=()=>({vi:'vi-VN',en:'en-US',ht:'fr-HT'})[LANG]||'vi-VN';let LANG=(()=>{try{return localStorage.getItem('nt-lang')||'vi'}catch(e){return'vi'}})();
+const LOC=()=>({vi:'vi-VN',en:'en-US',ht:'fr-HT'})[LANG]||'vi-VN';let LANG=(()=>{try{return localStorage.getItem('nt-lang')||'en'}catch(e){return'en'}})();
 const TRP=I18N.P.slice().sort((a,b)=>b[0].length-a[0].length),TRE=new Map(I18N.E.map(x=>[x[0],x])),TRC={en:new Map(),ht:new Map()},HAS=/[A-Za-zÀ-ỹ]/;
 const tr=s=>{if(LANG==='vi'||!s||!HAS.test(s))return s;const k=LANG==='en'?1:2,c=TRC[LANG];let r=c.get(s);if(r!==undefined)return r;const tt=s.trim(),e=TRE.get(tt);if(e)r=s.replace(tt,e[k]);else{r=s;for(const p of TRP)if(r.includes(p[0]))r=r.split(p[0]).join(p[k])}c.set(s,r);return r};
 const ORIG=new WeakMap(),AORG=new WeakMap();let I18OBS=null;
