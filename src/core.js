@@ -4,7 +4,7 @@ const BR=['ART','CEN','NOR','NOT','OUE01','OUE02','OUE03','SUD'],DAY=864e5,p2=n=
 const nm=v=>String(v==null?'':v).replace(/\s+/g,' ').trim().toLowerCase();
 const col=(m,p)=>{const k=Object.keys(m).find(k=>k.startsWith(p));return k===undefined?-1:m[k]};
 const dt=v=>{if(v instanceof Date){if(isNaN(v))return null;const x=new Date(v.getTime()+432e5);x.setHours(0,0,0,0);return x}
- if(typeof v==='number'&&v>30000)return new Date(Math.round((v-25569)*DAY)+432e5-432e5);
+ if(typeof v==='number'&&v>30000){const u=new Date(Math.round((v-25569)*DAY));return new Date(u.getUTCFullYear(),u.getUTCMonth(),u.getUTCDate())}
  const s=String(v);return/^\d{1,2}\/\d{1,2}\/\d{4}/.test(s)?new Date(+s.slice(6,10),+s.slice(3,5)-1,+s.slice(0,2)):null};
 const mk=d=>d.getFullYear()+'-'+p2(d.getMonth()+1);
 /* đọc 1 file: tìm sheet + dòng tiêu đề chứa đủ các cột cần */
